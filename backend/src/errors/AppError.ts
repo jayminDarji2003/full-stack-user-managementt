@@ -35,6 +35,25 @@ export class BadRequestError extends AppError {
   }
 }
 
+export class UnauthorizedError extends AppError {
+  constructor(
+    message = 'Authentication is required',
+    code = 'UNAUTHORIZED',
+    details?: unknown,
+  ) {
+    super(message, 401, code, details);
+  }
+}
+
+export class ForbiddenError extends AppError {
+  constructor(
+    message = 'You do not have permission to perform this action',
+    details?: unknown,
+  ) {
+    super(message, 403, 'FORBIDDEN', details);
+  }
+}
+
 export class NotFoundError extends AppError {
   constructor(message = 'Resource not found', details?: unknown) {
     super(message, 404, 'NOT_FOUND', details);

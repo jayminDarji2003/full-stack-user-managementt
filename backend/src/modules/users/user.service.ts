@@ -1,6 +1,9 @@
+import bcrypt from 'bcryptjs';
 import { FilterQuery } from 'mongoose';
-import { ConflictError, NotFoundError } from '../../errors/AppError.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../errors/AppError.js';
+import { AuthenticatedUser } from '../../types/express.js';
 import { PaginationMeta } from '../../utils/apiResponse.js';
+import { RefreshTokenModel } from '../auth/refreshToken.model.js';
 import { IUserDocument, UserModel } from './user.model.js';
 import { CreateUserInput, ListUsersQuery, UpdateUserInput } from './user.schema.js';
 
@@ -15,15 +18,29 @@ function escapeRegex(value: string): string {
 
 export class UserService {
   /**
-   * Creates a new user after ensuring email uniqueness.
+   * Creates a new user after ensuring email uniqueness and RBAC role constraints.
    */
-  async createUser(input: CreateUserInput): Promise<IUserDocument> {
+  async createUser(
+    input: CreateUserInput,
+    actor?: AuthenticatedUser,
+  ): Promise<IUserDocument> {
+    if (actor?.role === 'manager' && input.role !== 'user') {
+      throw new ForbiddenError('Managers can only create standard user accounts');
+    }
+
     const existing = await UserModel.findOne({ email: input.email }).lean();
     if (existing) {
       throw new ConflictError(`A user with email "${input.email}" already exists`);
     }
 
-    const user = await UserModel.create(input);
+    const { password, ...rest } = input;
+    const passwordHash = password ? await bcrypt.hash(password, 12) : undefined;
+
+    const user = await UserModel.create({
+      ...rest,
+      ...(passwordHash ? { passwordHash } : {}),
+    });
+
     return user;
   }
 
@@ -86,9 +103,48 @@ export class UserService {
   }
 
   /**
-   * Updates an existing user by ID and returns the updated document.
+   * Updates an existing user by ID while enforcing RBAC permissions.
    */
-  async updateUser(id: string, input: UpdateUserInput): Promise<IUserDocument> {
+  async updateUser(
+    id: string,
+    input: UpdateUserInput,
+    actor?: AuthenticatedUser,
+  ): Promise<IUserDocument> {
+    const targetUser = await UserModel.findById(id);
+    if (!targetUser) {
+      throw new NotFoundError(`User with ID "${id}" was not found`);
+    }
+
+    if (actor) {
+      const isSelf = actor.id === id;
+
+      if (actor.role === 'user') {
+        if (!isSelf) {
+          throw new ForbiddenError('You can only update your own profile');
+        }
+        if (input.role !== undefined || input.status !== undefined) {
+          throw new ForbiddenError('You cannot change your role or account status');
+        }
+      } else if (actor.role === 'manager') {
+        if (!isSelf && targetUser.role !== 'user') {
+          throw new ForbiddenError('Managers can only edit standard user accounts');
+        }
+        if (input.role !== undefined && input.role !== targetUser.role) {
+          throw new ForbiddenError('Managers cannot change user roles');
+        }
+        if (isSelf && input.status !== undefined && input.status !== targetUser.status) {
+          throw new ForbiddenError('You cannot change your own account status');
+        }
+      } else if (actor.role === 'admin' && isSelf) {
+        if (input.role && input.role !== 'admin') {
+          throw new ForbiddenError('You cannot demote your own admin account');
+        }
+        if (input.status === 'inactive') {
+          throw new ForbiddenError('You cannot deactivate your own admin account');
+        }
+      }
+    }
+
     if (input.email) {
       const duplicate = await UserModel.findOne({
         email: input.email,
@@ -118,17 +174,33 @@ export class UserService {
       throw new NotFoundError(`User with ID "${id}" was not found`);
     }
 
+    if (input.status === 'inactive') {
+      await RefreshTokenModel.updateMany(
+        { userId: id, revokedAt: null },
+        { $set: { revokedAt: new Date() } },
+      );
+    }
+
     return updatedUser;
   }
 
   /**
-   * Deletes a user by ID and returns the deleted document.
+   * Deletes a user by ID and revokes any active refresh sessions.
    */
-  async deleteUser(id: string): Promise<IUserDocument> {
+  async deleteUser(
+    id: string,
+    actor?: AuthenticatedUser,
+  ): Promise<IUserDocument> {
+    if (actor && actor.id === id) {
+      throw new ForbiddenError('You cannot delete your own account');
+    }
+
     const deletedUser = await UserModel.findByIdAndDelete(id);
     if (!deletedUser) {
       throw new NotFoundError(`User with ID "${id}" was not found`);
     }
+
+    await RefreshTokenModel.deleteMany({ userId: id });
     return deletedUser;
   }
 }

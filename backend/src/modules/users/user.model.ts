@@ -10,6 +10,7 @@ export interface IUser {
   name: string;
   email: string;
   phone?: string;
+  passwordHash?: string;
   role: UserRole;
   status: UserStatus;
   createdAt: Date;
@@ -42,6 +43,10 @@ const userSchema = new Schema<IUserDocument>(
       trim: true,
       maxlength: [20, 'Phone number cannot exceed 20 characters'],
     },
+    passwordHash: {
+      type: String,
+      select: false,
+    },
     role: {
       type: String,
       enum: {
@@ -67,6 +72,7 @@ const userSchema = new Schema<IUserDocument>(
       transform: (_doc, ret: Record<string, unknown>) => {
         ret.id = String(ret._id);
         delete ret._id;
+        delete ret.passwordHash;
         return ret;
       },
     },
@@ -75,6 +81,7 @@ const userSchema = new Schema<IUserDocument>(
       transform: (_doc, ret: Record<string, unknown>) => {
         ret.id = String(ret._id);
         delete ret._id;
+        delete ret.passwordHash;
         return ret;
       },
     },

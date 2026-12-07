@@ -11,6 +11,7 @@ function resolvePageTitle(pathname: string): string {
   if (pathname === '/') return 'Dashboard';
   if (pathname === '/users') return 'Users';
   if (pathname.startsWith('/users/')) return 'User Details';
+  if (pathname === '/profile') return 'My Profile';
   if (pathname === '/settings') return 'Settings';
   return 'Page Not Found';
 }

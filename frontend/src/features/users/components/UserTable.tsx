@@ -2,9 +2,11 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Eye, Pencil, Trash2 } from 'lucide-rea
 import { RoleBadge, UserStatusBadge } from '@/components/common/StatusBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { UserAvatar } from '@/components/users/UserAvatar';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import { cn } from '@/lib/utils';
 import { SortOrder, User, UserSortField } from '../types/user.types';
 import { formatShortDate } from '../utils/userFormatters';
+import { canDeleteUser, canEditUser } from '../utils/userPermissions';
 
 interface UserTableProps {
   users: User[];
@@ -66,6 +68,8 @@ export function UserTable({
   onEditUser,
   onDeleteUser,
 }: UserTableProps) {
+  const { user: currentUser } = useAuth();
+
   if (isLoading) {
     return (
       <div className="overflow-x-auto">
@@ -209,24 +213,28 @@ export function UserTable({
                   >
                     <Eye className="h-4 w-4" aria-hidden="true" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onEditUser(user)}
-                    title={`Edit ${user.name}`}
-                    aria-label={`Edit ${user.name}`}
-                    className="rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-                  >
-                    <Pencil className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteUser(user)}
-                    title={`Delete ${user.name}`}
-                    aria-label={`Delete ${user.name}`}
-                    className="rounded-md p-1.5 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                  {canEditUser(currentUser, user) ? (
+                    <button
+                      type="button"
+                      onClick={() => onEditUser(user)}
+                      title={`Edit ${user.name}`}
+                      aria-label={`Edit ${user.name}`}
+                      className="rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                  {canDeleteUser(currentUser, user) ? (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteUser(user)}
+                      title={`Delete ${user.name}`}
+                      aria-label={`Delete ${user.name}`}
+                      className="rounded-md p-1.5 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  ) : null}
                 </div>
               </td>
             </tr>

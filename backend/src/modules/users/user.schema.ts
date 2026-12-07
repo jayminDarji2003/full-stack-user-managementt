@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { passwordPolicySchema } from '../auth/auth.schema.js';
 import { USER_ROLES, USER_STATUSES } from './user.model.js';
 
 const objectIdRegex = /^[a-f\d]{24}$/i;
@@ -27,6 +28,7 @@ export const createUserSchema = z.object({
     .email('Invalid email address')
     .max(255, 'Email cannot exceed 255 characters'),
   phone: optionalPhoneSchema,
+  password: passwordPolicySchema.optional(),
   role: z.enum(USER_ROLES).default('user'),
   status: z.enum(USER_STATUSES).default('active'),
 });
@@ -69,6 +71,8 @@ export const listUsersQuerySchema = z.object({
   sortBy: z.enum(['createdAt', 'updatedAt', 'name', 'email']).default('createdAt'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
 });
+
+export const replaceUserSchema = createUserSchema.omit({ password: true });
 
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;

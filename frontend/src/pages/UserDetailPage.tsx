@@ -21,16 +21,23 @@ import {
 } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { UserAvatar } from '@/components/users/UserAvatar';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import { DeleteUserDialog } from '@/features/users/components/DeleteUserDialog';
 import { EditUserModal } from '@/features/users/components/EditUserModal';
 import { useUserQuery } from '@/features/users/hooks/useUsersQueries';
 import { isValidObjectId } from '@/features/users/schemas/user.schemas';
 import { formatDateTime } from '@/features/users/utils/userFormatters';
+import {
+  canAccessDirectory,
+  canDeleteUser,
+  canEditUser,
+} from '@/features/users/utils/userPermissions';
 import { ApiClientError } from '@/types/api';
 
 export function UserDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user: currentUser } = useAuth();
 
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -39,6 +46,11 @@ export function UserDetailPage() {
   const userQuery = useUserQuery(id, validId);
   const user = userQuery.data;
 
+  const backPath = canAccessDirectory(currentUser) ? '/users' : '/profile';
+  const backLabel = canAccessDirectory(currentUser)
+    ? 'Back to Users'
+    : 'Back to Profile';
+
   const isNotFound =
     userQuery.error instanceof ApiClientError &&
     userQuery.error.kind === 'NOT_FOUND';
@@ -46,29 +58,33 @@ export function UserDetailPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="ghost" size="sm" onClick={() => navigate('/users')}>
+        <Button variant="ghost" size="sm" onClick={() => navigate(backPath)}>
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to Users
+          {backLabel}
         </Button>
 
         {user ? (
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsEditOpen(true)}
-            >
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              Edit User
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => setIsDeleteOpen(true)}
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Delete User
-            </Button>
+            {canEditUser(currentUser, user) ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsEditOpen(true)}
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                Edit User
+              </Button>
+            ) : null}
+            {canDeleteUser(currentUser, user) ? (
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => setIsDeleteOpen(true)}
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Delete User
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </div>
