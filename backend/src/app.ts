@@ -1,3 +1,4 @@
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { Application, Request, Response } from 'express';
 import helmet from 'helmet';
@@ -6,12 +7,17 @@ import morgan from 'morgan';
 import { env } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFoundHandler } from './middleware/notFoundHandler.js';
+import { apiRateLimiter } from './middleware/rateLimiter.js';
+import { requestIdMiddleware } from './middleware/requestId.js';
+import { sanitizeMiddleware } from './middleware/sanitize.js';
+import { authRouter } from './modules/auth/auth.routes.js';
 import { userRouter } from './modules/users/user.routes.js';
 import { sendSuccess } from './utils/apiResponse.js';
 
 export function createApp(): Application {
   const app = express();
 
+  app.use(requestIdMiddleware);
   app.use(helmet());
 
   const corsOrigin =
@@ -19,8 +25,15 @@ export function createApp(): Application {
       ? true
       : env.CORS_ORIGIN.split(',').map((origin) => origin.trim());
 
-  app.use(cors({ origin: corsOrigin }));
+  app.use(
+    cors({
+      origin: corsOrigin,
+      credentials: true,
+    }),
+  );
+  app.use(cookieParser());
   app.use(express.json({ limit: '10kb' }));
+  app.use(sanitizeMiddleware);
 
   if (env.NODE_ENV !== 'test') {
     app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
@@ -42,6 +55,8 @@ export function createApp(): Application {
     });
   });
 
+  app.use('/api/v1', apiRateLimiter);
+  app.use('/api/v1/auth', authRouter);
   app.use('/api/v1/users', userRouter);
 
   app.use(notFoundHandler);

@@ -25,6 +25,14 @@ export function getHealthEndpointUrl(): string {
 
 export const API_ENDPOINTS = {
   HEALTH: getHealthEndpointUrl(),
+  AUTH: {
+    LOGIN: '/auth/login',
+    REGISTER: '/auth/register',
+    REFRESH: '/auth/refresh',
+    LOGOUT: '/auth/logout',
+    ME: '/auth/me',
+    CHANGE_PASSWORD: '/auth/change-password',
+  },
   USERS: {
     ROOT: '/users',
     BY_ID: (id: string): string => `/users/${encodeURIComponent(id)}`,

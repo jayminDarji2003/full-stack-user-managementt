@@ -6,7 +6,7 @@ import { userService } from './user.service.js';
 export class UserController {
   async createUser(req: Request, res: Response): Promise<void> {
     const payload = req.body as CreateUserInput;
-    const user = await userService.createUser(payload);
+    const user = await userService.createUser(payload, req.user);
     sendSuccess(res, 201, 'User created successfully', user);
   }
 
@@ -23,12 +23,12 @@ export class UserController {
 
   async updateUser(req: Request, res: Response): Promise<void> {
     const payload = req.body as UpdateUserInput;
-    const user = await userService.updateUser(req.params.id, payload);
+    const user = await userService.updateUser(req.params.id, payload, req.user);
     sendSuccess(res, 200, 'User updated successfully', user);
   }
 
   async deleteUser(req: Request, res: Response): Promise<void> {
-    const user = await userService.deleteUser(req.params.id);
+    const user = await userService.deleteUser(req.params.id, req.user);
     sendSuccess(res, 200, 'User deleted successfully', user);
   }
 }

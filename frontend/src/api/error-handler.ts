@@ -50,6 +50,24 @@ function mapStatusAndCodeToKind(
   statusCode: number | undefined,
   code: string,
 ): NormalizedApiErrorKind {
+  if (
+    statusCode === 401 ||
+    code === 'UNAUTHORIZED' ||
+    code === 'TOKEN_EXPIRED' ||
+    code === 'TOKEN_INVALID' ||
+    code === 'TOKEN_REVOKED' ||
+    code === 'TOKEN_MISSING' ||
+    code === 'INVALID_CREDENTIALS' ||
+    code === 'INVALID_CURRENT_PASSWORD'
+  ) {
+    return 'UNAUTHORIZED';
+  }
+  if (statusCode === 403 || code === 'FORBIDDEN') {
+    return 'FORBIDDEN';
+  }
+  if (statusCode === 429 || code === 'RATE_LIMITED') {
+    return 'RATE_LIMITED';
+  }
   if (code === 'CONFLICT' || code === 'DUPLICATE_RESOURCE' || statusCode === 409) {
     return 'CONFLICT';
   }
@@ -75,8 +93,11 @@ function mapStatusAndCodeToKind(
 }
 
 function getFriendlyStatusMessage(statusCode: number): string {
+  if (statusCode === 401) return 'Your session has expired. Please sign in again.';
+  if (statusCode === 403) return 'You do not have permission to perform this action.';
   if (statusCode === 404) return 'The requested resource was not found.';
   if (statusCode === 409) return 'A conflict occurred with an existing record.';
+  if (statusCode === 429) return 'Too many requests. Please wait a moment and try again.';
   if (statusCode >= 500) {
     return 'The server encountered an unexpected error. Please try again later.';
   }

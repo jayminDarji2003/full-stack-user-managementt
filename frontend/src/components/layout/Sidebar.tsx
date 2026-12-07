@@ -1,5 +1,8 @@
-import { LayoutDashboard, Settings, ShieldCheck, Users, X } from 'lucide-react';
+import { LayoutDashboard, Settings, ShieldCheck, UserCircle, Users, X } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
+import { RoleBadge } from '@/components/common/StatusBadge';
+import { useAuth } from '@/features/auth/context/AuthContext';
+import { canAccessDirectory } from '@/features/users/utils/userPermissions';
 import { cn } from '@/lib/utils';
 
 interface SidebarProps {
@@ -7,13 +10,21 @@ interface SidebarProps {
   onClose: () => void;
 }
 
-const navItems = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/users', label: 'Users', icon: Users, end: false },
-  { to: '/settings', label: 'Settings', icon: Settings, end: true },
-];
-
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
+  const { user } = useAuth();
+  const showAdminRoutes = canAccessDirectory(user);
+
+  const navItems = [
+    ...(showAdminRoutes
+      ? [
+          { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+          { to: '/users', label: 'Users', icon: Users, end: false },
+        ]
+      : []),
+    { to: '/profile', label: 'My Profile', icon: UserCircle, end: true },
+    { to: '/settings', label: 'Settings', icon: Settings, end: true },
+  ];
+
   return (
     <>
       {isOpen ? (
@@ -33,7 +44,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       >
         <div className="flex h-14 items-center justify-between border-b border-slate-200/80 px-4 dark:border-slate-800">
           <NavLink
-            to="/"
+            to={showAdminRoutes ? '/' : '/profile'}
             onClick={onClose}
             className="flex items-center gap-2.5 font-semibold tracking-tight text-slate-900 dark:text-slate-100"
           >
@@ -81,16 +92,21 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           })}
         </nav>
 
-        <div className="border-t border-slate-200/80 p-3 dark:border-slate-800">
-          <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
-            <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Admin Console
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-              Connected to Express + MongoDB API v1
-            </p>
+        {user ? (
+          <div className="border-t border-slate-200/80 p-3 dark:border-slate-800">
+            <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  {user.name}
+                </p>
+                <RoleBadge role={user.role} />
+              </div>
+              <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                {user.email}
+              </p>
+            </div>
           </div>
-        </div>
+        ) : null}
       </aside>
     </>
   );

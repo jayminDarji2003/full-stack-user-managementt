@@ -32,7 +32,7 @@ function isMalformedJsonError(error: unknown): error is SyntaxError {
  */
 export function errorHandler(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction,
 ): Response {
@@ -43,6 +43,26 @@ export function errorHandler(
         code: err.code,
         message: err.message,
         ...(err.details !== undefined ? { details: err.details } : {}),
+      },
+    });
+  }
+
+  if (err instanceof Error && err.name === 'TokenExpiredError') {
+    return res.status(401).json({
+      success: false,
+      error: {
+        code: 'TOKEN_EXPIRED',
+        message: 'Your session token has expired',
+      },
+    });
+  }
+
+  if (err instanceof Error && err.name === 'JsonWebTokenError') {
+    return res.status(401).json({
+      success: false,
+      error: {
+        code: 'TOKEN_INVALID',
+        message: 'Invalid authentication token',
       },
     });
   }
@@ -114,7 +134,7 @@ export function errorHandler(
   }
 
   if (env.NODE_ENV !== 'test') {
-    console.error('Unhandled error:', err);
+    console.error(`[${req.requestId ?? 'no-id'}] Unhandled error:`, err);
   }
 
   return res.status(500).json({

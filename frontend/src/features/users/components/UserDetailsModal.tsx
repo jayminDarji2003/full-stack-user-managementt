@@ -6,10 +6,12 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { UserAvatar } from '@/components/users/UserAvatar';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import { useUserQuery } from '../hooks/useUsersQueries';
 import { isValidObjectId } from '../schemas/user.schemas';
 import { User } from '../types/user.types';
 import { formatDateTime } from '../utils/userFormatters';
+import { canDeleteUser, canEditUser } from '../utils/userPermissions';
 
 interface UserDetailsModalProps {
   userId: string | null;
@@ -26,6 +28,7 @@ export function UserDetailsModal({
   onEdit,
   onDelete,
 }: UserDetailsModalProps) {
+  const { user: currentUser } = useAuth();
   const validId = Boolean(userId && isValidObjectId(userId));
   const userQuery = useUserQuery(userId ?? undefined, isOpen);
   const user = userQuery.data;
@@ -131,28 +134,32 @@ export function UserDetailsModal({
             </Link>
 
             <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onClose();
-                  onEdit(user);
-                }}
-              >
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                Edit
-              </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={() => {
-                  onClose();
-                  onDelete(user);
-                }}
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Delete
-              </Button>
+              {canEditUser(currentUser, user) ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    onClose();
+                    onEdit(user);
+                  }}
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  Edit
+                </Button>
+              ) : null}
+              {canDeleteUser(currentUser, user) ? (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => {
+                    onClose();
+                    onDelete(user);
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Delete
+                </Button>
+              ) : null}
             </div>
           </div>
         </div>

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import { useUpdateUserMutation } from '../hooks/useUserMutations';
 import { useUserQuery } from '../hooks/useUsersQueries';
 import {
@@ -53,10 +54,17 @@ function buildPatchPayload(
 }
 
 export function EditUserModal({ userId, isOpen, onClose }: EditUserModalProps) {
+  const { user: currentUser, updateCurrentUser } = useAuth();
   const validId = Boolean(userId && isValidObjectId(userId));
   const userQuery = useUserQuery(userId ?? undefined, isOpen);
   const updateMutation = useUpdateUserMutation();
   const [formError, setFormError] = useState<string | null>(null);
+
+  const isEditingSelf = Boolean(currentUser && userId === currentUser.id);
+  const canEditRole = currentUser?.role === 'admin' && !isEditingSelf;
+  const canEditStatus =
+    (currentUser?.role === 'admin' && !isEditingSelf) ||
+    (currentUser?.role === 'manager' && !isEditingSelf);
 
   const {
     register,
@@ -106,6 +114,9 @@ export function EditUserModal({ userId, isOpen, onClose }: EditUserModalProps) {
         id: userId,
         payload: patchPayload,
       });
+      if (isEditingSelf) {
+        updateCurrentUser(updated);
+      }
       toast.success(`User "${updated.name}" updated successfully.`);
       onClose();
     } catch (error) {
@@ -227,7 +238,7 @@ export function EditUserModal({ userId, isOpen, onClose }: EditUserModalProps) {
               <Select
                 id="edit-user-role"
                 hasError={Boolean(errors.role)}
-                disabled={updateMutation.isPending}
+                disabled={updateMutation.isPending || !canEditRole}
                 {...register('role')}
               >
                 {USER_ROLES.map((role) => (
@@ -253,7 +264,7 @@ export function EditUserModal({ userId, isOpen, onClose }: EditUserModalProps) {
               <Select
                 id="edit-user-status"
                 hasError={Boolean(errors.status)}
-                disabled={updateMutation.isPending}
+                disabled={updateMutation.isPending || !canEditStatus}
                 {...register('status')}
               >
                 {USER_STATUSES.map((status) => (

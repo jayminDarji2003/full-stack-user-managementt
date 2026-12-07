@@ -1,8 +1,12 @@
 import { z } from 'zod';
+import {
+  OBJECT_ID_REGEX,
+  PHONE_REGEX,
+  passwordPolicySchema,
+} from '@/lib/validation';
 import { USER_ROLES, USER_STATUSES } from '../types/user.types';
 
-export const OBJECT_ID_REGEX = /^[a-f\d]{24}$/i;
-export const PHONE_REGEX = /^\+?[0-9\s\-()]{7,20}$/;
+export { OBJECT_ID_REGEX, PHONE_REGEX };
 
 export function isValidObjectId(value: string): boolean {
   return OBJECT_ID_REGEX.test(value);
@@ -29,6 +33,7 @@ export const createUserFormSchema = z.object({
     .email('Please enter a valid email address')
     .max(255, 'Email cannot exceed 255 characters'),
   phone: formPhoneSchema,
+  password: passwordPolicySchema,
   role: z.enum(USER_ROLES, {
     required_error: 'Role is required',
   }),

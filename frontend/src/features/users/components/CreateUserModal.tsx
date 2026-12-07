@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Eye, EyeOff } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormErrorBanner } from '@/components/common/FormErrorBanner';
@@ -7,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import { useCreateUserMutation } from '../hooks/useUserMutations';
 import {
   CreateUserFormValues,
@@ -25,13 +27,19 @@ const DEFAULT_VALUES: CreateUserFormValues = {
   name: '',
   email: '',
   phone: '',
+  password: '',
   role: 'user',
   status: 'active',
 };
 
 export function CreateUserModal({ isOpen, onClose }: CreateUserModalProps) {
+  const { user: currentUser } = useAuth();
   const createMutation = useCreateUserMutation();
   const [formError, setFormError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+
+  const isManager = currentUser?.role === 'manager';
+  const availableRoles = isManager ? (['user'] as const) : USER_ROLES;
 
   const {
     register,
@@ -48,6 +56,7 @@ export function CreateUserModal({ isOpen, onClose }: CreateUserModalProps) {
     if (isOpen) {
       reset(DEFAULT_VALUES);
       setFormError(null);
+      setShowPassword(false);
       createMutation.reset();
     }
     // Reset only when modal opens
@@ -65,7 +74,8 @@ export function CreateUserModal({ isOpen, onClose }: CreateUserModalProps) {
         name: values.name.trim(),
         email: values.email.trim().toLowerCase(),
         ...(trimmedPhone.length > 0 ? { phone: trimmedPhone } : {}),
-        role: values.role,
+        password: values.password,
+        role: isManager ? 'user' : values.role,
         status: values.status,
       });
 
@@ -76,6 +86,7 @@ export function CreateUserModal({ isOpen, onClose }: CreateUserModalProps) {
         'name',
         'email',
         'phone',
+        'password',
         'role',
         'status',
       ]);
@@ -138,6 +149,43 @@ export function CreateUserModal({ isOpen, onClose }: CreateUserModalProps) {
 
         <div>
           <label
+            htmlFor="create-user-password"
+            className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300"
+          >
+            Initial Password <span className="text-rose-500">*</span>
+          </label>
+          <div className="relative">
+            <Input
+              id="create-user-password"
+              type={showPassword ? 'text' : 'password'}
+              placeholder="Min 8 chars (letters & numbers)"
+              hasError={Boolean(errors.password)}
+              disabled={createMutation.isPending}
+              className="pr-10"
+              {...register('password')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          {errors.password ? (
+            <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+              {errors.password.message}
+            </p>
+          ) : null}
+        </div>
+
+        <div>
+          <label
             htmlFor="create-user-phone"
             className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300"
           >
@@ -169,10 +217,10 @@ export function CreateUserModal({ isOpen, onClose }: CreateUserModalProps) {
             <Select
               id="create-user-role"
               hasError={Boolean(errors.role)}
-              disabled={createMutation.isPending}
+              disabled={createMutation.isPending || isManager}
               {...register('role')}
             >
-              {USER_ROLES.map((role) => (
+              {availableRoles.map((role) => (
                 <option key={role} value={role}>
                   {formatRoleLabel(role)}
                 </option>
